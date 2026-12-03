@@ -1,3 +1,7 @@
+// Portions Copyright (c) Microsoft Corporation.
+// Derived from https://github.com/Azure/karpenter-provider-azure/blob/de08550/pkg/controllers/nodeclaim/garbagecollection/instance_garbagecollection.go
+// Modified by The Karpenter Provider for vSphere Contributors.
+
 package garbagecollection
 
 /*
