@@ -6,8 +6,14 @@ from the Karpenter provider for AWS.
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 Source: https://github.com/aws/karpenter-provider-aws
 
-The files pkg/controllers/nodeclass/status/imageresolver.go and
-pkg/controllers/nodeclass/status/kubernetesversion.go include portions from the
-Karpenter provider for Azure. Their source-level notices identify Microsoft
-Corporation as the copyright holder.
+The following files include portions from the Karpenter provider for Azure.
+Their source-level notices identify Microsoft Corporation as the copyright holder.
+  pkg/controllers/nodeclaim/garbagecollection/garbagecollection.go
+  pkg/controllers/nodeclass/hash/controller.go
+  pkg/controllers/nodeclass/status/controller.go
+  pkg/controllers/nodeclass/status/imageresolver.go
+  pkg/controllers/nodeclass/status/kubernetesversion.go
+  pkg/controllers/nodeclass/termination/termination.go
+  pkg/providers/kubernetesversion/kubernetesversion.go
+Portions Copyright (c) Microsoft Corporation.
 Source: https://github.com/Azure/karpenter-provider-azure
