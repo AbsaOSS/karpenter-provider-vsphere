@@ -23,6 +23,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/absaoss/karpenter-provider-vsphere/internal/test/vcsim"
@@ -36,6 +37,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/vmware/govmomi/find"
+	"github.com/vmware/govmomi/object"
 	"github.com/vmware/govmomi/session"
 	"github.com/vmware/govmomi/vim25/mo"
 	"github.com/vmware/govmomi/vim25/types"
@@ -398,7 +400,44 @@ func TestDelete_NotFound(t *testing.T) {
 	provider, _, ctx := setupInstanceProvider(t)
 
 	err := provider.Delete(ctx, "00000000-0000-0000-0000-000000000000")
-	assert.Error(t, err)
+	assert.True(t, corecloudprovider.IsNodeClaimNotFoundError(err), "got %v", err)
+}
+
+// A previous Delete can stop after the power off, and a VM can also be
+// stopped by hand, so Delete has to work from every power state.
+func TestDelete_AnyPowerState(t *testing.T) {
+	for name, prepare := range map[string]func(context.Context, *object.VirtualMachine) (*object.Task, error){
+		"powered off": func(ctx context.Context, vm *object.VirtualMachine) (*object.Task, error) { return vm.PowerOff(ctx) },
+		"suspended":   func(ctx context.Context, vm *object.VirtualMachine) (*object.Task, error) { return vm.Suspend(ctx) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider, class, ctx := setupInstanceProvider(t)
+			created, _, err := provider.Create(ctx, class, testNodeClaim("claim-"+strings.ReplaceAll(name, " ", "-")), testInstanceTypes())
+			require.NoError(t, err)
+
+			task, err := prepare(ctx, created.GetVM())
+			require.NoError(t, err)
+			require.NoError(t, task.Wait(ctx))
+
+			require.NoError(t, provider.Delete(ctx, created.ID))
+
+			_, err = provider.Get(ctx, created.ID)
+			assert.True(t, corecloudprovider.IsNodeClaimNotFoundError(err), "got %v", err)
+		})
+	}
+}
+
+// Karpenter calls Delete until it gets NodeClaimNotFoundError, so a second
+// call after a successful delete has to report that.
+func TestDelete_Repeated(t *testing.T) {
+	provider, class, ctx := setupInstanceProvider(t)
+	created, _, err := provider.Create(ctx, class, testNodeClaim("claim-repeat"), testInstanceTypes())
+	require.NoError(t, err)
+
+	require.NoError(t, provider.Delete(ctx, created.ID))
+
+	err = provider.Delete(ctx, created.ID)
+	assert.True(t, corecloudprovider.IsNodeClaimNotFoundError(err), "got %v", err)
 }
 
 func TestInstanceProvider_ReAuthenticatesAfterSessionInvalidation(t *testing.T) {

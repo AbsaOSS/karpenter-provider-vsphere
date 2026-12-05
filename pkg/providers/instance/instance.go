@@ -32,6 +32,7 @@ import (
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/providers/userdata"
 	corev1 "k8s.io/api/core/v1"
 
+	"github.com/vmware/govmomi/fault"
 	"github.com/vmware/govmomi/find"
 
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/apis/v1alpha1"
@@ -465,26 +466,41 @@ func (p *DefaultProvider) Delete(ctx context.Context, vmID string) error {
 		return err
 	}
 	vm := i.GetVM()
-	task, err := vm.PowerOff(ctx)
+
+	// A VM can be in any power state, and a previous Delete may have stopped
+	// halfway, so each step must tolerate the state it is trying to reach.
+	state, err := vm.PowerState(ctx)
 	if err != nil {
-		return err
+		return notFoundOr(err, "reading power state")
 	}
-	// Wait for the power off task to complete
-	err = task.Wait(ctx)
-	if err != nil {
-		return err
+	if state != types.VirtualMachinePowerStatePoweredOff {
+		if err := waitFor(ctx, vm.PowerOff); err != nil && !fault.IsAlreadyPoweredOffError(err) {
+			return notFoundOr(err, "powering off")
+		}
 	}
-	task, err = vm.Destroy(ctx)
-	if err != nil {
-		return err
-	}
-	// Wait for the destroy task to complete
-	err = task.Wait(ctx)
-	if err != nil {
-		return err
+	if err := waitFor(ctx, vm.Destroy); err != nil {
+		return notFoundOr(err, "destroying")
 	}
 
 	return nil
+}
+
+// waitFor starts a vCenter task and waits until it finishes.
+func waitFor(ctx context.Context, start func(context.Context) (*object.Task, error)) error {
+	task, err := start(ctx)
+	if err != nil {
+		return err
+	}
+	return task.Wait(ctx)
+}
+
+// notFoundOr reports a VM that disappeared meanwhile as NodeClaimNotFoundError,
+// which tells Karpenter the deletion is complete, and wraps any other error.
+func notFoundOr(err error, action string) error {
+	if fault.Is(err, &types.ManagedObjectNotFound{}) {
+		return corecloudprovider.NewNodeClaimNotFoundError(err)
+	}
+	return fmt.Errorf("%s VM: %w", action, err)
 }
 
 func ConfiguredMemoryMB(instanceType *corecloudprovider.InstanceType) (int64, error) {
