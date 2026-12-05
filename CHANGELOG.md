@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.1](https://github.com/AbsaOSS/karpenter-provider-vsphere/compare/v3.5.0...v3.5.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update module sigs.k8s.io/karpenter to v1.15.2 ([#157](https://github.com/AbsaOSS/karpenter-provider-vsphere/issues/157)) ([5595183](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/5595183d80518db2e4a48d30cda2dde70ac3070f))
+
 ## [3.5.0](https://github.com/AbsaOSS/karpenter-provider-vsphere/compare/v3.4.0...v3.5.0) (2026-11-26)
 
 
