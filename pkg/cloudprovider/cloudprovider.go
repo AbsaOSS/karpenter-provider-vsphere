@@ -90,7 +90,7 @@ func (c *CloudProvider) Delete(ctx context.Context, claim *karpv1.NodeClaim) err
 	if err != nil {
 		return fmt.Errorf("getting instance ID, %w", err)
 	}
-	return c.instanceProvider.Delete(context.TODO(), id)
+	return c.instanceProvider.Delete(ctx, id)
 }
 
 func (c *CloudProvider) Create(ctx context.Context, nodeClaim *karpv1.NodeClaim) (*karpv1.NodeClaim, error) {
@@ -162,7 +162,8 @@ func (c *CloudProvider) instanceToNodeClaim(i *instance.Instance, instanceType *
 	if i.State == "powerOff" {
 		nodeClaim.DeletionTimestamp = &metav1.Time{Time: time.Now()}
 	}
-	nodeClaim.Status.ProviderID = fmt.Sprintf("vsphere://%s", i.ID)
+	// The vSphere CPI sets Node.spec.providerID to the lower-case VM UUID.
+	nodeClaim.Status.ProviderID = fmt.Sprintf("vsphere://%s", strings.ToLower(i.ID))
 	nodeClaim.Status.ImageID = i.Image
 
 	return nodeClaim

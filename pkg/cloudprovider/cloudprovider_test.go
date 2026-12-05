@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/operator/options"
+	"github.com/absaoss/karpenter-provider-vsphere/pkg/providers/instance"
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/providers/kwok"
 	"github.com/samber/lo"
 	corev1 "k8s.io/api/core/v1"
@@ -90,6 +91,14 @@ func TestInstanceToNodeClaim(t *testing.T) {
 			"ubuntu-2404",
 			nodeClaim.Status.ImageID,
 		)
+	})
+
+	t.Run("provider ID uses the lower-case VM UUID", func(t *testing.T) {
+		upper := instancefixture.New().WithID("4237A1B2-C3D4-E5F6-0718-293A4B5C6D7E").Build()
+
+		claim := provider.instanceToNodeClaim(upper, instanceType)
+
+		assert.Equal(t, "vsphere://4237a1b2-c3d4-e5f6-0718-293a4b5c6d7e", claim.Status.ProviderID)
 	})
 
 	t.Run("sets instance type label", func(t *testing.T) {
@@ -570,4 +579,32 @@ func TestGetInstanceTypesAppliesNodeClass(t *testing.T) {
 		require.ErrorContains(t, err, "vsphere-vm.cpu-4.mem-16gb.os-linux")
 		require.ErrorContains(t, err, "kubeReserved")
 	})
+}
+
+type ctxKey struct{}
+
+// deleteRecorder records the context passed to Delete.
+type deleteRecorder struct {
+	instance.Provider
+	ctx context.Context
+	id  string
+}
+
+func (d *deleteRecorder) Delete(ctx context.Context, id string) error {
+	d.ctx, d.id = ctx, id
+	return nil
+}
+
+func TestDelete_PropagatesContext(t *testing.T) {
+	recorder := &deleteRecorder{}
+	provider := &CloudProvider{instanceProvider: recorder}
+	ctx := context.WithValue(context.Background(), ctxKey{}, "caller")
+
+	err := provider.Delete(ctx, &karpv1.NodeClaim{
+		Status: karpv1.NodeClaimStatus{ProviderID: "vsphere://4237a1b2-c3d4-e5f6-0718-293a4b5c6d7e"},
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "4237a1b2-c3d4-e5f6-0718-293a4b5c6d7e", recorder.id)
+	assert.Equal(t, "caller", recorder.ctx.Value(ctxKey{}))
 }
