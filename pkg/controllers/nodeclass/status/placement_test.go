@@ -81,6 +81,17 @@ func TestPlacementReconcileFailureClearsStatus(t *testing.T) {
 	require.True(t, nodeClass.StatusConditions().Get(v1alpha1.ConditionTypeDatastoreReady).IsFalse())
 }
 
+func TestStoragePolicyReconcile(t *testing.T) {
+	nodeClass := &v1alpha1.VsphereNodeClass{}
+	nodeClass.Spec.DatastoreSelector.PolicyID = "profile-1"
+
+	_, err := NewDatastoreReconciler(fakePlacementProvider{}).Reconcile(context.Background(), nodeClass)
+	require.NoError(t, err)
+	require.Nil(t, nodeClass.Status.Datastore)
+	require.Equal(t, "profile-1", nodeClass.Status.StoragePolicyID)
+	require.True(t, nodeClass.StatusConditions().Get(v1alpha1.ConditionTypeDatastoreReady).IsTrue())
+}
+
 type fakeNetworkProvider struct {
 	err error
 }

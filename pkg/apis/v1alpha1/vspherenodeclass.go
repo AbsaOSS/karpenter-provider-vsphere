@@ -74,6 +74,10 @@ type DatastoreSelectorTerm struct {
 	// Name is optional DatastoreName
 	// +optional
 	Name string `json:"name,omitempty"`
+	// PolicyID is the vSphere storage policy profile ID to use instead of selecting a datastore.
+	// +kubebuilder:validation:MinLength=1
+	// +optional
+	PolicyID string `json:"policyID,omitempty"`
 }
 
 type NetworkSelectorTerm struct {
