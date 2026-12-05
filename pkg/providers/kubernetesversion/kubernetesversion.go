@@ -1,3 +1,7 @@
+// Portions Copyright (c) Microsoft Corporation.
+// Derived from https://github.com/Azure/karpenter-provider-azure/blob/de08550/pkg/providers/kubernetesversion/kubernetesversion.go
+// Modified by The Karpenter Provider for vSphere Contributors.
+
 package kubernetesversion
 
 /*
