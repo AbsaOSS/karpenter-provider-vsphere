@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.5.1](https://github.com/AbsaOSS/karpenter-provider-vsphere/compare/v3.5.0...v3.5.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update module sigs.k8s.io/karpenter to v1.15.2 ([#157](https://github.com/AbsaOSS/karpenter-provider-vsphere/issues/157)) ([5595183](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/5595183d80518db2e4a48d30cda2dde70ac3070f))
+* make instance deletion idempotent for every power state ([a2ea80d](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/a2ea80db89a8925a3f87157ea4ac8e907679221c))
+* propagate context in Delete and lower-case the providerID ([3a6b9e1](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/3a6b9e11175087800eae050bf107eca44a5580d2))
+* return errors instead of panicking in GetInitData ([0595943](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/0595943e0a4a92dca93783c897843300183a8014))
+
+
+### Miscellaneous Chores
+
+* **license:** attribute Azure-derived files without duplicate headers ([89f0b66](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/89f0b66d57b3675e438c64e8acdb25108375f2f6))
+
 ## [3.5.0](https://github.com/AbsaOSS/karpenter-provider-vsphere/compare/v3.4.0...v3.5.0) (2026-11-26)
 
 
