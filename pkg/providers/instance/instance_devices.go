@@ -85,23 +85,33 @@ func (p *DefaultProvider) GetDeviceSpec(ctx context.Context, class *v1alpha1.Vsp
 		return nil, fmt.Errorf("invalid disk count: %d", len(disks))
 	}
 
-	// There is at least one disk
-	primaryDisk := disks[0].(*types.VirtualDisk)
-	primaryCloneCapacityKB := utils.GiToKb(diskSize)
-	primaryDiskConfigSpec, err := getDiskConfigSpec(primaryDisk, primaryCloneCapacityKB)
-	if err != nil {
-		return nil, fmt.Errorf("error getting disk config spec for primary disk: %v", err)
+	var diskSpecs []types.BaseVirtualDeviceConfigSpec
+	policyID := class.GetStoragePolicyID()
+	for i, device := range disks {
+		disk := device.(*types.VirtualDisk)
+		capacityKB := int64(0)
+		if i == 0 {
+			capacityKB = utils.GiToKb(diskSize)
+		}
+		diskSpec, err := getDiskConfigSpec(disk, capacityKB)
+		if err != nil {
+			return nil, fmt.Errorf("error getting disk config spec for disk %d: %w", i, err)
+		}
+		if policyID != "" {
+			diskSpec.Profile = []types.BaseVirtualMachineProfileSpec{storagePolicyProfile(policyID)}
+		}
+		diskSpecs = append(diskSpecs, diskSpec)
 	}
 
 	netSpec, err := p.getNetworkSpecs(ctx, network, devList)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get network specs: %w", err)
 	}
-	return append(deviceChange, append(netSpec, primaryDiskConfigSpec)...), nil
+	return append(deviceChange, append(netSpec, diskSpecs...)...), nil
 
 }
 
-func getDiskConfigSpec(disk *types.VirtualDisk, diskCloneCapacityKB int64) (types.BaseVirtualDeviceConfigSpec, error) {
+func getDiskConfigSpec(disk *types.VirtualDisk, diskCloneCapacityKB int64) (*types.VirtualDeviceConfigSpec, error) {
 	switch {
 	case diskCloneCapacityKB == 0:
 		// No disk size specified for the clone. Default to the template disk capacity.

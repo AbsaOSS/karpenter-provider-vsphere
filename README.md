@@ -47,10 +47,11 @@ Key capabilities:
 Besides `VSPHERE_FOLDER` (vsphere folder to place virtulal machines on), all placement settings are defined in `VsphereNodeClass` resource. This is done via selectors:
 * `.spec.computeSelector` - defines how to search for desired resourcePool
 * `.spec.datastoreSelector` - defines how to search for desired datastore
+* `.spec.datastoreSelector.policyID` - alternatively, specifies the vSphere storage policy profile ID to use instead of a datastore name or tags
 * `.spec.networkSelector` - difines how to discover network
 * `.spec.imageSelector` - VM Template to use for VM Clone
 
-All selectors have `tag` and `name` properties, those are mutually exclusive. Karpenter will find a resource either by Tag or Name.
+Selectors with `tag` and `name` properties are mutually exclusive. Karpenter will find a resource either by Tag or Name. Set either `datastoreSelector.policyID` or the selector's datastore `name`/`tags`; the supplied profile ID is passed directly to vSphere and applied to the VM and its disks.
 
 * `.spec.instanceTypes` - a list of desired instance types:
   - `os`: linux

@@ -86,7 +86,7 @@ func TestGetDiskConfigSpecResize(t *testing.T) {
 			assert.NoError(t, err)
 			assert.NotNil(t, result)
 
-			spec := result.(*types.VirtualDeviceConfigSpec)
+			spec := result
 			assert.Equal(t, types.VirtualDeviceConfigSpecOperationEdit, spec.Operation)
 
 			resultDisk := spec.Device.(*types.VirtualDisk)

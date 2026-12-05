@@ -243,6 +243,34 @@ func TestCreate_EnablesDiskUUID(t *testing.T) {
 	assert.True(t, *spec.Config.Flags.DiskUuidEnabled, "disk.EnableUUID must be true so CSI can attach disks by UUID")
 }
 
+func TestGenerateVMSpec_UsesStoragePolicy(t *testing.T) {
+	provider, class, ctx := setupInstanceProvider(t)
+	class.Status.Datastore = nil
+	class.Status.StoragePolicyID = "profile-1"
+
+	vmTemplate, err := provider.Finder.ResolveImage(ctx, class.Spec.ImageSelector)
+	require.NoError(t, err)
+	spec, err := provider.GenerateVMSpec(ctx, class, "policy-vm", vmTemplate, testInstanceTypes()[0])
+	require.NoError(t, err)
+
+	require.Nil(t, spec.Location.Datastore)
+	require.Len(t, spec.Location.Profile, 1)
+	assert.Equal(t, "profile-1", spec.Location.Profile[0].(*types.VirtualMachineDefinedProfileSpec).ProfileId)
+
+	var diskSpecs []*types.VirtualDeviceConfigSpec
+	for _, change := range spec.Config.DeviceChange {
+		configSpec := change.GetVirtualDeviceConfigSpec()
+		if len(configSpec.Profile) > 0 {
+			diskSpecs = append(diskSpecs, configSpec)
+		}
+	}
+	require.NotEmpty(t, diskSpecs)
+	for _, diskSpec := range diskSpecs {
+		require.Len(t, diskSpec.Profile, 1)
+		assert.Equal(t, "profile-1", diskSpec.Profile[0].(*types.VirtualMachineDefinedProfileSpec).ProfileId)
+	}
+}
+
 // RKE2 expects the singular "node-taint" key (see
 // https://docs.rke2.io/install/configuration); "node-taints" is silently
 // ignored by the agent (see commit b7bfcfd). Unlike the userdata package's

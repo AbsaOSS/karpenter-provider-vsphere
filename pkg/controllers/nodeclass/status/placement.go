@@ -69,15 +69,30 @@ func NewDatastoreReconciler(provider datastoreProvider) *DatastoreReconciler {
 }
 
 func (r *DatastoreReconciler) Reconcile(ctx context.Context, nodeClass *v1alpha1.VsphereNodeClass) (reconcile.Result, error) {
+	if nodeClass.Spec.DatastoreSelector.PolicyID != "" {
+		if len(nodeClass.Spec.DatastoreSelector.Tags) > 0 || nodeClass.Spec.DatastoreSelector.Name != "" {
+			return r.fail(nodeClass, fmt.Errorf("datastoreSelector policyID cannot be combined with datastore name or tags"))
+		}
+		nodeClass.Status.Datastore = nil
+		nodeClass.Status.StoragePolicyID = nodeClass.Spec.DatastoreSelector.PolicyID
+		nodeClass.StatusConditions().SetTrue(v1alpha1.ConditionTypeDatastoreReady)
+		return reconcile.Result{}, nil
+	}
+	nodeClass.Status.StoragePolicyID = ""
 	ds, err := r.provider.ResolveDatastore(ctx, nodeClass.Spec.DatastoreSelector)
 	if err != nil {
-		nodeClass.Status.Datastore = nil
-		nodeClass.StatusConditions().SetFalse(v1alpha1.ConditionTypeDatastoreReady, "DatastoreResolutionFailed", err.Error())
-		return reconcile.Result{}, fmt.Errorf("resolving datastore, %w", err)
+		return r.fail(nodeClass, err)
 	}
 	nodeClass.Status.Datastore = objectReference(ds.Reference().Type, ds.Reference().Value)
 	nodeClass.StatusConditions().SetTrue(v1alpha1.ConditionTypeDatastoreReady)
 	return reconcile.Result{}, nil
+}
+
+func (r *DatastoreReconciler) fail(nodeClass *v1alpha1.VsphereNodeClass, err error) (reconcile.Result, error) {
+	nodeClass.Status.Datastore = nil
+	nodeClass.Status.StoragePolicyID = ""
+	nodeClass.StatusConditions().SetFalse(v1alpha1.ConditionTypeDatastoreReady, "DatastoreResolutionFailed", err.Error())
+	return reconcile.Result{}, fmt.Errorf("resolving datastore or storage policy, %w", err)
 }
 
 type NetworkReconciler struct {
