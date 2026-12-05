@@ -35,6 +35,9 @@ type VsphereNodeClassStatus struct {
 	// Datastore is the resolved vSphere Datastore. Kind holds the managed object type and Name the managed object ID.
 	// +optional
 	Datastore *corev1.ObjectReference `json:"datastore,omitempty"`
+	// StoragePolicyID is the vSphere storage policy profile ID selected for VM placement.
+	// +optional
+	StoragePolicyID string `json:"storagePolicyID,omitempty"`
 	// Network is the resolved vSphere Network. Kind holds the managed object type and Name the managed object ID.
 	// +optional
 	Network *corev1.ObjectReference `json:"network,omitempty"`
@@ -79,6 +82,10 @@ func (nc *VsphereNodeClass) GetDatastore() (*corev1.ObjectReference, error) {
 		return nil, fmt.Errorf("NodeClass Datastore is not resolved")
 	}
 	return nc.Status.Datastore, nil
+}
+
+func (nc *VsphereNodeClass) GetStoragePolicyID() string {
+	return nc.Status.StoragePolicyID
 }
 
 func (nc *VsphereNodeClass) GetNetwork() (*corev1.ObjectReference, error) {

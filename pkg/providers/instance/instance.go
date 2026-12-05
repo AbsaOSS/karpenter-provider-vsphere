@@ -126,14 +126,25 @@ func (p *DefaultProvider) GenerateTarget(_ context.Context, class *v1alpha1.Vsph
 	if err != nil {
 		return nil, err
 	}
+	target := &types.VirtualMachineRelocateSpec{
+		Pool: &types.ManagedObjectReference{Type: pool.Kind, Value: pool.Name},
+	}
+	if policyID := class.GetStoragePolicyID(); policyID != "" {
+		target.Profile = []types.BaseVirtualMachineProfileSpec{storagePolicyProfile(policyID)}
+		return target, nil
+	}
 	datastore, err := class.GetDatastore()
 	if err != nil {
 		return nil, err
 	}
-	return &types.VirtualMachineRelocateSpec{
-		Pool:      &types.ManagedObjectReference{Type: pool.Kind, Value: pool.Name},
-		Datastore: &types.ManagedObjectReference{Type: datastore.Kind, Value: datastore.Name},
-	}, nil
+	target.Datastore = &types.ManagedObjectReference{Type: datastore.Kind, Value: datastore.Name}
+	return target, nil
+}
+
+func storagePolicyProfile(policyID string) types.BaseVirtualMachineProfileSpec {
+	return &types.VirtualMachineDefinedProfileSpec{
+		ProfileId: policyID,
+	}
 }
 
 func (p *DefaultProvider) Create(
