@@ -43,6 +43,9 @@ func (r *ButaneRenderer) Render(
 		return nil, err
 	}
 	joinData, err := butaneToIgnition(butaneBytes)
+	if err != nil {
+		return nil, err
+	}
 
 	if additional != "" {
 		addCfg, err := butaneToIgnition([]byte(additional))
