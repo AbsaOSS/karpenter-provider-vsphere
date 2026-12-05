@@ -61,13 +61,16 @@ func (p *DefaultProvider) GetInitData(initData *userdata.InitData, initType *use
 	}
 	joinData, err := gen.Generate(initData)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("generating %s init data: %w", initType.Distro, err)
 	}
 
 	result, err := renderer.Render(
 		joinData,
 		initData.AdditionalUserData,
 	)
+	if err != nil {
+		return nil, fmt.Errorf("rendering %s user data: %w", initType.Format, err)
+	}
 
 	switch initType.Format {
 	case v1alpha1.UserDataTypeIgnition:
