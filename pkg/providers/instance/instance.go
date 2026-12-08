@@ -22,6 +22,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math/rand"
 	"sort"
 	"strconv"
 	"strings"
@@ -127,10 +128,12 @@ func (p *DefaultProvider) GenerateTarget(_ context.Context, class *v1alpha1.Vsph
 	if err != nil {
 		return nil, err
 	}
-	datastore, err := class.GetDatastore()
+	datastores, err := class.GetDatastores()
 	if err != nil {
 		return nil, err
 	}
+	r := rand.New(rand.NewSource(time.Now().UnixNano())) //nolint:gosec // We won't need cryptographically secure randomness here.
+	datastore := datastores[r.Intn(len(datastores))]
 	return &types.VirtualMachineRelocateSpec{
 		Pool:      &types.ManagedObjectReference{Type: pool.Kind, Value: pool.Name},
 		Datastore: &types.ManagedObjectReference{Type: datastore.Kind, Value: datastore.Name},

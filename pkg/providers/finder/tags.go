@@ -30,7 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
-func (t *Provider) getObjectByType(ctx context.Context, tags []*tags.Tag, objT string) (*types.ManagedObjectReference, error) {
+func (t *Provider) getObjectsByType(ctx context.Context, tags []*tags.Tag, objT string) ([]types.ManagedObjectReference, error) {
 	objTagCount := map[types.ManagedObjectReference]int{}
 	for _, tag := range tags {
 		objs, err := t.Session.Tags.ListAttachedObjects(ctx, tag.ID)
@@ -45,28 +45,35 @@ func (t *Provider) getObjectByType(ctx context.Context, tags []*tags.Tag, objT s
 	}
 	var matches []types.ManagedObjectReference
 	for obj, count := range objTagCount {
-		if count == len(tags) {
-			matches = append(matches, obj)
+		if count != len(tags) {
+			continue
 		}
-	}
-	if len(matches) > 0 {
-		sort.Slice(matches, func(i, j int) bool {
-			if matches[i].Type != matches[j].Type {
-				return matches[i].Type < matches[j].Type
-			}
-			return matches[i].Value < matches[j].Value
-		})
-		for i := range matches {
-			if objT == "VirtualMachine" && !t.isTemplate(ctx, object.NewVirtualMachine(t.Session.Vim, matches[i])) {
-				continue
-			}
-			return &matches[i], nil
+		if objT == "VirtualMachine" && !t.isTemplate(ctx, object.NewVirtualMachine(t.Session.Vim, obj)) {
+			continue
 		}
+		matches = append(matches, obj)
 	}
-	return nil, fmt.Errorf("no %s objects matching tag count %d", objT, len(tags))
+	sort.Slice(matches, func(i, j int) bool {
+		if matches[i].Type != matches[j].Type {
+			return matches[i].Type < matches[j].Type
+		}
+		return matches[i].Value < matches[j].Value
+	})
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("no %s objects matching tag count %d", objT, len(tags))
+	}
+	return matches, nil
 }
 
-func (t *Provider) getObjectByTag(ctx context.Context, taglist map[string]string, typeName string) (object.Reference, error) {
+func (t *Provider) getObjectByType(ctx context.Context, tags []*tags.Tag, objT string) (*types.ManagedObjectReference, error) {
+	matches, err := t.getObjectsByType(ctx, tags, objT)
+	if err != nil {
+		return nil, err
+	}
+	return &matches[0], nil
+}
+
+func (t *Provider) resolveTags(ctx context.Context, taglist map[string]string) ([]*tags.Tag, error) {
 	var vsphereTags []*tags.Tag
 	for k, v := range taglist {
 		tag, err := t.getTagID(ctx, k, v)
@@ -74,6 +81,31 @@ func (t *Provider) getObjectByTag(ctx context.Context, taglist map[string]string
 			return nil, err
 		}
 		vsphereTags = append(vsphereTags, tag)
+	}
+	return vsphereTags, nil
+}
+
+// getObjectsByTag returns every object of typeName carrying all the given tags, sorted by ID.
+func (t *Provider) getObjectsByTag(ctx context.Context, taglist map[string]string, typeName string) ([]object.Reference, error) {
+	vsphereTags, err := t.resolveTags(ctx, taglist)
+	if err != nil {
+		return nil, err
+	}
+	objs, err := t.getObjectsByType(ctx, vsphereTags, typeName)
+	if err != nil {
+		return nil, err
+	}
+	refs := make([]object.Reference, 0, len(objs))
+	for _, obj := range objs {
+		refs = append(refs, object.NewReference(t.Session.Vim, obj))
+	}
+	return refs, nil
+}
+
+func (t *Provider) getObjectByTag(ctx context.Context, taglist map[string]string, typeName string) (object.Reference, error) {
+	vsphereTags, err := t.resolveTags(ctx, taglist)
+	if err != nil {
+		return nil, err
 	}
 	obj, err := t.getObjectByType(ctx, vsphereTags, typeName)
 	if err != nil {
@@ -126,6 +158,18 @@ func (t *Provider) DatastoreByTag(ctx context.Context, tag map[string]string) (*
 		return nil, fmt.Errorf("failed to get Datastore by Tag return is %v", ref)
 	}
 	return ref.(*object.Datastore), err
+}
+
+func (t *Provider) DatastoresByTag(ctx context.Context, tag map[string]string) ([]*object.Datastore, error) {
+	refs, err := t.getObjectsByTag(ctx, tag, "Datastore")
+	if err != nil {
+		return nil, err
+	}
+	datastores := make([]*object.Datastore, 0, len(refs))
+	for _, ref := range refs {
+		datastores = append(datastores, ref.(*object.Datastore))
+	}
+	return datastores, nil
 }
 
 func (t *Provider) ImageByTag(ctx context.Context, tag map[string]string) (*object.VirtualMachine, error) {

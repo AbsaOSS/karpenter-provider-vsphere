@@ -309,10 +309,10 @@ func (in *VsphereNodeClassStatus) DeepCopyInto(out *VsphereNodeClassStatus) {
 		*out = new(v1.ObjectReference)
 		**out = **in
 	}
-	if in.Datastore != nil {
-		in, out := &in.Datastore, &out.Datastore
-		*out = new(v1.ObjectReference)
-		**out = **in
+	if in.Datastores != nil {
+		in, out := &in.Datastores, &out.Datastores
+		*out = make([]v1.ObjectReference, len(*in))
+		copy(*out, *in)
 	}
 	if in.Network != nil {
 		in, out := &in.Network, &out.Network

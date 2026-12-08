@@ -216,7 +216,7 @@ func TestCreate_UsesResolvedImageTemplateID(t *testing.T) {
 func TestCreate_UsesResolvedPlacement(t *testing.T) {
 	provider, class, ctx := setupInstanceProvider(t)
 	require.NotNil(t, class.Status.ResourcePool)
-	require.NotNil(t, class.Status.Datastore)
+	require.NotNil(t, class.Status.Datastores)
 	class.Spec.PoolSelector.Name = "does-not-exist"
 	class.Spec.DatastoreSelector.Name = "does-not-exist"
 	class.Spec.NetworkSelector.Name = "does-not-exist"
