@@ -50,6 +50,22 @@ func (p *Provider) ResolveDatastore(ctx context.Context, selector v1alpha1.Datas
 	return nil, fmt.Errorf("failed to resolve Datastore")
 }
 
+// ResolveDatastores returns all datastores matching the selector; a name selector yields a single datastore.
+func (p *Provider) ResolveDatastores(ctx context.Context, selector v1alpha1.DatastoreSelectorTerm) ([]*object.Datastore, error) {
+	if len(selector.Tags) > 0 {
+		return p.DatastoresByTag(ctx, selector.Tags)
+	}
+
+	if selector.Name != "" {
+		ds, err := p.DatastoreByName(ctx, selector.Name)
+		if err != nil {
+			return nil, err
+		}
+		return []*object.Datastore{ds}, nil
+	}
+	return nil, fmt.Errorf("failed to resolve Datastore")
+}
+
 func (p *Provider) ResolveNetwork(ctx context.Context, selector v1alpha1.NetworkSelectorTerm) (*object.NetworkReference, error) {
 	if len(selector.Tags) > 0 {
 		return p.NetworkByTag(ctx, selector.Tags)

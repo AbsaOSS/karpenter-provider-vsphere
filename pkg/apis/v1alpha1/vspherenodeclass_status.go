@@ -32,9 +32,9 @@ type VsphereNodeClassStatus struct {
 	// ResourcePool is the resolved vSphere ResourcePool. Kind holds the managed object type and Name the managed object ID.
 	// +optional
 	ResourcePool *corev1.ObjectReference `json:"resourcePool,omitempty"`
-	// Datastore is the resolved vSphere Datastore. Kind holds the managed object type and Name the managed object ID.
+	// Datastores lists all resolved vSphere Datastores. Kind holds the managed object type and Name the managed object ID.
 	// +optional
-	Datastore *corev1.ObjectReference `json:"datastore,omitempty"`
+	Datastores []corev1.ObjectReference `json:"datastores,omitempty"`
 	// Network is the resolved vSphere Network. Kind holds the managed object type and Name the managed object ID.
 	// +optional
 	Network *corev1.ObjectReference `json:"network,omitempty"`
@@ -74,11 +74,16 @@ func (nc *VsphereNodeClass) GetResourcePool() (*corev1.ObjectReference, error) {
 	return nc.Status.ResourcePool, nil
 }
 
-func (nc *VsphereNodeClass) GetDatastore() (*corev1.ObjectReference, error) {
-	if nc.Status.Datastore == nil || nc.Status.Datastore.Name == "" {
-		return nil, fmt.Errorf("NodeClass Datastore is not resolved")
+func (nc *VsphereNodeClass) GetDatastores() ([]corev1.ObjectReference, error) {
+	if len(nc.Status.Datastores) == 0 {
+		return nil, fmt.Errorf("NodeClass Datastores list is empty")
 	}
-	return nc.Status.Datastore, nil
+	for _, ds := range nc.Status.Datastores {
+		if ds.Name == "" {
+			return nil, fmt.Errorf("NodeClass Datastores list contains unresolved entries")
+		}
+	}
+	return nc.Status.Datastores, nil
 }
 
 func (nc *VsphereNodeClass) GetNetwork() (*corev1.ObjectReference, error) {

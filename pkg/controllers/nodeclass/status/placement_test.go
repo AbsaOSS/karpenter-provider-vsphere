@@ -40,11 +40,14 @@ func (p fakePlacementProvider) ResolveResourcePool(context.Context, v1alpha1.Res
 	return object.NewResourcePool(nil, types.ManagedObjectReference{Type: "ResourcePool", Value: "resgroup-1"}), nil
 }
 
-func (p fakePlacementProvider) ResolveDatastore(context.Context, v1alpha1.DatastoreSelectorTerm) (*object.Datastore, error) {
+func (p fakePlacementProvider) ResolveDatastores(context.Context, v1alpha1.DatastoreSelectorTerm) ([]*object.Datastore, error) {
 	if p.err != nil {
 		return nil, p.err
 	}
-	return object.NewDatastore(nil, types.ManagedObjectReference{Type: "Datastore", Value: "datastore-1"}), nil
+	return []*object.Datastore{
+		object.NewDatastore(nil, types.ManagedObjectReference{Type: "Datastore", Value: "datastore-1"}),
+		object.NewDatastore(nil, types.ManagedObjectReference{Type: "Datastore", Value: "datastore-2"}),
+	}, nil
 }
 
 func TestPlacementReconcile(t *testing.T) {
@@ -56,8 +59,10 @@ func TestPlacementReconcile(t *testing.T) {
 
 	require.Equal(t, "ResourcePool", nodeClass.Status.ResourcePool.Kind)
 	require.Equal(t, "resgroup-1", nodeClass.Status.ResourcePool.Name)
-	require.Equal(t, "Datastore", nodeClass.Status.Datastore.Kind)
-	require.Equal(t, "datastore-1", nodeClass.Status.Datastore.Name)
+	require.Equal(t, "Datastore", nodeClass.Status.Datastores[0].Kind)
+	require.Equal(t, "datastore-1", nodeClass.Status.Datastores[0].Name)
+	require.Len(t, nodeClass.Status.Datastores, 2)
+	require.Equal(t, "datastore-2", nodeClass.Status.Datastores[1].Name)
 	require.True(t, nodeClass.StatusConditions().Get(v1alpha1.ConditionTypeResourcePoolReady).IsTrue())
 	require.True(t, nodeClass.StatusConditions().Get(v1alpha1.ConditionTypeDatastoreReady).IsTrue())
 }
@@ -76,7 +81,7 @@ func TestPlacementReconcileFailureClearsStatus(t *testing.T) {
 	require.Error(t, err)
 
 	require.Nil(t, nodeClass.Status.ResourcePool)
-	require.Nil(t, nodeClass.Status.Datastore)
+	require.Nil(t, nodeClass.Status.Datastores)
 	require.True(t, nodeClass.StatusConditions().Get(v1alpha1.ConditionTypeResourcePoolReady).IsFalse())
 	require.True(t, nodeClass.StatusConditions().Get(v1alpha1.ConditionTypeDatastoreReady).IsFalse())
 }

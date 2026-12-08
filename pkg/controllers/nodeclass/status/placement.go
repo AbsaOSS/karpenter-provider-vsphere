@@ -33,7 +33,7 @@ type resourcePoolProvider interface {
 }
 
 type datastoreProvider interface {
-	ResolveDatastore(context.Context, v1alpha1.DatastoreSelectorTerm) (*object.Datastore, error)
+	ResolveDatastores(context.Context, v1alpha1.DatastoreSelectorTerm) ([]*object.Datastore, error)
 }
 
 type networkProvider interface {
@@ -69,13 +69,20 @@ func NewDatastoreReconciler(provider datastoreProvider) *DatastoreReconciler {
 }
 
 func (r *DatastoreReconciler) Reconcile(ctx context.Context, nodeClass *v1alpha1.VsphereNodeClass) (reconcile.Result, error) {
-	ds, err := r.provider.ResolveDatastore(ctx, nodeClass.Spec.DatastoreSelector)
+	datastores, err := r.provider.ResolveDatastores(ctx, nodeClass.Spec.DatastoreSelector)
+	if err == nil && len(datastores) == 0 {
+		err = fmt.Errorf("no datastores resolved")
+	}
 	if err != nil {
-		nodeClass.Status.Datastore = nil
+		nodeClass.Status.Datastores = nil
 		nodeClass.StatusConditions().SetFalse(v1alpha1.ConditionTypeDatastoreReady, "DatastoreResolutionFailed", err.Error())
 		return reconcile.Result{}, fmt.Errorf("resolving datastore, %w", err)
 	}
-	nodeClass.Status.Datastore = objectReference(ds.Reference().Type, ds.Reference().Value)
+	refs := make([]corev1.ObjectReference, 0, len(datastores))
+	for _, ds := range datastores {
+		refs = append(refs, *objectReference(ds.Reference().Type, ds.Reference().Value))
+	}
+	nodeClass.Status.Datastores = refs
 	nodeClass.StatusConditions().SetTrue(v1alpha1.ConditionTypeDatastoreReady)
 	return reconcile.Result{}, nil
 }

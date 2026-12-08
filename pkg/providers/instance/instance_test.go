@@ -365,3 +365,31 @@ func TestSelectInstanceType_ErrorWhenNoAvailableTypes(t *testing.T) {
 	require.Contains(t, err.Error(), "no instance types have an available on-demand offering")
 	require.Contains(t, err.Error(), zone)
 }
+
+func TestGenerateTargetPicksDatastoreFromList(t *testing.T) {
+	class := &v1alpha1.VsphereNodeClass{}
+	class.Status.ResourcePool = &corev1.ObjectReference{Kind: "ResourcePool", Name: "resgroup-1"}
+	provider := &DefaultProvider{}
+
+	t.Run("fails without resolved datastores", func(t *testing.T) {
+		_, err := provider.GenerateTarget(context.Background(), class)
+		require.Error(t, err)
+	})
+
+	t.Run("only picks from the list and eventually uses every entry", func(t *testing.T) {
+		class.Status.Datastores = []corev1.ObjectReference{
+			{Kind: "Datastore", Name: "datastore-1"},
+			{Kind: "Datastore", Name: "datastore-2"},
+			{Kind: "Datastore", Name: "datastore-3"},
+		}
+		seen := map[string]bool{}
+		for i := 0; i < 200; i++ {
+			spec, err := provider.GenerateTarget(context.Background(), class)
+			require.NoError(t, err)
+			require.NotNil(t, spec.Datastore)
+			assert.Equal(t, "Datastore", spec.Datastore.Type)
+			seen[spec.Datastore.Value] = true
+		}
+		assert.Equal(t, map[string]bool{"datastore-1": true, "datastore-2": true, "datastore-3": true}, seen)
+	})
+}
