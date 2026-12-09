@@ -50,7 +50,7 @@ Besides `VSPHERE_FOLDER` (vsphere folder to place virtulal machines on), all pla
 * `.spec.networkSelector` - difines how to discover network
 * `.spec.imageSelector` - VM Template to use for VM Clone
 
-All selectors have `tag` and `name` properties, those are mutually exclusive. Karpenter will find a resource either by Tag or Name.
+All selectors have `tag` and `name` properties, those are mutually exclusive. Karpenter will find a resource either by Tag or Name. Tags are evaluated first, if no tag is found, name will be used. If both are specified, tag will be used.
 
 * `.spec.instanceTypes` - a list of desired instance types:
   - `os`: linux
