@@ -8,7 +8,7 @@ require (
 	github.com/coreos/butane v0.29.0
 	github.com/coreos/ignition/v2 v2.28.0
 	github.com/go-logr/zapr v1.3.0
-	github.com/google/gnostic-models v0.7.2
+	github.com/google/gnostic-models v0.7.3
 	github.com/mitchellh/hashstructure/v2 v2.0.2
 	github.com/patrickmn/go-cache v2.1.0+incompatible
 	github.com/samber/lo v1.53.0
