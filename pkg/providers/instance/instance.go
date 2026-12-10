@@ -208,6 +208,7 @@ func (p *DefaultProvider) Create(
 	}
 	// add Init data
 	cloneSpec.Config.ExtraConfig = userData
+	markOwnership(cloneSpec.Config, p.ClusterName, claim)
 	vmFolder, err := p.Finder.ResolveFolder(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -259,6 +260,22 @@ func (p *DefaultProvider) Create(
 		return nil, nil, fmt.Errorf("failed to get power state: %w", err)
 	}
 	return NewInstance(vm, uuid, vmTemplate.InventoryPath, string(powerState), vm.Name(), *creationDate, instanceTags), instanceType, err
+}
+
+// markOwnership records which NodeClaim a VM was created for, in the clone spec itself.
+// Tags are applied only after the clone, so a VM that is created but not yet tagged
+// can't be recognised as ours. These values are only written for now; nothing reads them.
+// vCenter keeps a caller-set InstanceUuid but does not guarantee it is unique, so the
+// ExtraConfig markers, not the UUID, are the proof of ownership.
+func markOwnership(config *types.VirtualMachineConfigSpec, clusterName string, claim *karpv1.NodeClaim) {
+	if claim.UID == "" {
+		return
+	}
+	config.InstanceUuid = string(claim.UID)
+	config.ExtraConfig = append(config.ExtraConfig,
+		&types.OptionValue{Key: v1alpha1.ClusterNameTagKey, Value: clusterName},
+		&types.OptionValue{Key: v1alpha1.ExtraConfigNodeClaimUIDKey, Value: string(claim.UID)},
+	)
 }
 
 // selectInstanceType picks the single instance type to launch out of the scheduler-provided

@@ -35,6 +35,7 @@ import (
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/apis/v1alpha1"
 	"github.com/stretchr/testify/require"
 	"github.com/vmware/govmomi/vim25/types"
+	karpv1 "sigs.k8s.io/karpenter/pkg/apis/v1"
 )
 
 func TestConfiguredMemoryMB(t *testing.T) {
@@ -391,5 +392,31 @@ func TestGenerateTargetPicksDatastoreFromList(t *testing.T) {
 			seen[spec.Datastore.Value] = true
 		}
 		assert.Equal(t, map[string]bool{"datastore-1": true, "datastore-2": true, "datastore-3": true}, seen)
+	})
+}
+
+func TestMarkOwnership(t *testing.T) {
+	t.Run("writes the instance UUID and both markers", func(t *testing.T) {
+		config := &types.VirtualMachineConfigSpec{
+			ExtraConfig: []types.BaseOptionValue{&types.OptionValue{Key: "guestinfo.userdata", Value: "x"}},
+		}
+		claim := &karpv1.NodeClaim{}
+		claim.UID = "uid-1"
+		markOwnership(config, "test-cluster", claim)
+
+		assert.Equal(t, "uid-1", config.InstanceUuid)
+		require.Len(t, config.ExtraConfig, 3, "existing entries are kept")
+		assert.Equal(t, v1alpha1.ClusterNameTagKey, config.ExtraConfig[1].GetOptionValue().Key)
+		assert.Equal(t, "test-cluster", config.ExtraConfig[1].GetOptionValue().Value)
+		assert.Equal(t, v1alpha1.ExtraConfigNodeClaimUIDKey, config.ExtraConfig[2].GetOptionValue().Key)
+		assert.Equal(t, "uid-1", config.ExtraConfig[2].GetOptionValue().Value)
+	})
+
+	t.Run("a claim without a UID leaves the spec unchanged", func(t *testing.T) {
+		config := &types.VirtualMachineConfigSpec{}
+		markOwnership(config, "test-cluster", &karpv1.NodeClaim{})
+
+		assert.Empty(t, config.InstanceUuid)
+		assert.Empty(t, config.ExtraConfig)
 	})
 }

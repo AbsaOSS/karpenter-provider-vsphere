@@ -49,4 +49,8 @@ var (
 	NodeClaimTagKey                       = coreapis.Group + "/nodeclaim"
 	NodePoolTagKey                        = karpv1.NodePoolLabelKey
 	ClusterNameTagKey                     = "karpenter.sh/clustername"
+
+	// ExtraConfigNodeClaimUIDKey is a VM ExtraConfig key written in the clone spec, unlike
+	// tags, which are applied afterwards. The cluster name uses ClusterNameTagKey in both.
+	ExtraConfigNodeClaimUIDKey = coreapis.Group + "/nodeclaim-uuid"
 )
