@@ -43,6 +43,7 @@ import (
 	"github.com/vmware/govmomi/vim25/types"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8stypes "k8s.io/apimachinery/pkg/types"
 	karpv1 "sigs.k8s.io/karpenter/pkg/apis/v1"
 	corecloudprovider "sigs.k8s.io/karpenter/pkg/cloudprovider"
 )
@@ -230,6 +231,27 @@ func TestCreate_UsesResolvedPlacement(t *testing.T) {
 // vcsim's CloneVMTask does not propagate Config.Flags to the resulting VM
 // (only a handful of fields are copied over), so this asserts on the
 // generated CloneSpec rather than the round-tripped VM.
+// The markers are part of the clone spec, so they exist as soon as the VM does,
+// and the VM can still be found by its BIOS UUID as before.
+func TestCreate_MarksOwnership(t *testing.T) {
+	provider, class, ctx := setupInstanceProvider(t)
+	claim := testNodeClaim("claim-owned")
+	claim.UID = k8stypes.UID("6b1f3c2e-8d4a-4f0b-9a57-2c1d0e5f7a93")
+
+	created, _, err := provider.Create(ctx, class, claim, testInstanceTypes())
+	require.NoError(t, err)
+
+	var vmMo mo.VirtualMachine
+	require.NoError(t, created.GetVM().Properties(ctx, created.GetVM().Reference(), []string{"config.instanceUuid", "config.extraConfig"}, &vmMo))
+	assert.Equal(t, string(claim.UID), vmMo.Config.InstanceUuid)
+	assert.Equal(t, InstanceTestClusterName, extraConfigValue(vmMo.Config.ExtraConfig, v1alpha1.ClusterNameTagKey))
+	assert.Equal(t, string(claim.UID), extraConfigValue(vmMo.Config.ExtraConfig, v1alpha1.ExtraConfigNodeClaimUIDKey))
+
+	got, err := provider.Get(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, created.ID, got.ID)
+}
+
 func TestCreate_EnablesDiskUUID(t *testing.T) {
 	const testVMName = "test-vm"
 	provider, class, ctx := setupInstanceProvider(t)
