@@ -1,5 +1,27 @@
 # Changelog
 
+## [3.6.0](https://github.com/AbsaOSS/karpenter-provider-vsphere/compare/v3.5.1...v3.6.0) (2026-12-10)
+
+
+### Features
+
+* add VM ownership markers to the clone spec ([9e41c14](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/9e41c1443db259e92612fa35e6659b3cd88f853d))
+* Support multiple datastores ([27a5f1d](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/27a5f1d23e80322eeec660c0174677ab26b65749))
+
+
+### Bug Fixes
+
+* **deps:** update kubernetes dependencies to v0.37.4 ([41daa11](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/41daa115c517b9bc4e4b54689a1e47560f0d9b62))
+* **deps:** update module github.com/google/gnostic-models to v0.7.2 ([#164](https://github.com/AbsaOSS/karpenter-provider-vsphere/issues/164)) ([bcd55cf](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/bcd55cfc215ba924b392c8cfd45ee88253daeb74))
+* **deps:** update module github.com/google/gnostic-models to v0.7.3 ([#170](https://github.com/AbsaOSS/karpenter-provider-vsphere/issues/170)) ([e5dad01](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/e5dad01560a7c3fbb647920017a316c7a06f3825))
+
+
+### Miscellaneous Chores
+
+* **deps:** update googleapis/release-please-action action to v5.0.1 ([917e8e1](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/917e8e121ff445bc460d53aa3c1e24137721e59f))
+* **deps:** update googleapis/release-please-action action to v5.0.2 ([733c1da](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/733c1da375dbcd1a205c5aa3cbdf79aea8aa4cd7))
+* **doc:** Clarify selectors behaviour ([c475787](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/c47578779af210de997786ba8fe849f367aa54cb))
+
 ## [3.5.1](https://github.com/AbsaOSS/karpenter-provider-vsphere/compare/v3.5.0...v3.5.1) (2026-12-05)
 
 
