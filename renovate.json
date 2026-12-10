@@ -23,6 +23,12 @@
       "extends": ["monorepo:kubernetes"],
       "matchUpdateTypes": ["minor","patch"],
       "groupName": "Kubernetes dependencies"
+    },
+    {
+      "description": "Talos machinery defines the machine config contract for a Talos minor. Review every bump, no automerge",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["github.com/siderolabs/talos/pkg/machinery"],
+      "automerge": false
     }
   ]
 }
