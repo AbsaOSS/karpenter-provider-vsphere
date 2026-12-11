@@ -28,14 +28,16 @@ import (
 )
 
 type Instance struct {
-	LaunchTime time.Time
-	ID         string
-	State      string
-	Image      string
-	Name       string
-	Type       string
-	Tags       map[string]string
-	vm         *object.VirtualMachine
+	LaunchTime           time.Time
+	ID                   string
+	State                string
+	Image                string
+	Name                 string
+	Type                 string
+	Tags                 map[string]string
+	NodeClassHash        string
+	NodeClassHashVersion string
+	vm                   *object.VirtualMachine
 }
 
 func NewInstanceFromVM(ctx context.Context, vm *object.VirtualMachine, created time.Time, tags map[string]string) *Instance {

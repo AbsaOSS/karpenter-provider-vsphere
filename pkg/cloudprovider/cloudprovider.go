@@ -98,6 +98,11 @@ func (c *CloudProvider) Create(ctx context.Context, nodeClaim *karpv1.NodeClaim)
 	if err != nil {
 		return nil, cloudprovider.NewInsufficientCapacityError(fmt.Errorf("resolving node class, %w", err))
 	}
+	// An earlier attempt may already have created the VM. Finishing that launch must not
+	// depend on the NodeClass being Ready or on the NodeClaim's requirements.
+	if claim, err := c.adoptOwned(ctx, nodeClaim, nodeClass); err != nil || claim != nil {
+		return claim, err
+	}
 	nodeClassReady := nodeClass.StatusConditions().Get(status.ConditionReady)
 	if nodeClassReady.IsFalse() {
 		return nil, cloudprovider.NewNodeClassNotReadyError(stderrors.New(nodeClassReady.Message))
@@ -125,6 +130,42 @@ func (c *CloudProvider) Create(ctx context.Context, nodeClaim *karpv1.NodeClaim)
 	claim.Annotations[v1alpha1.AnnotationVsphereNodeClassHash] = nodeClass.Hash()
 	claim.Annotations[v1alpha1.AnnotationVsphereNodeClassHashVersion] = v1alpha1.VsphereNodeClassHashVersion
 
+	return claim, nil
+}
+
+// adoptOwned finishes the launch of the VM that an earlier Create attempt made for the NodeClaim.
+// It returns nil, nil when there is no such VM.
+func (c *CloudProvider) adoptOwned(ctx context.Context, nodeClaim *karpv1.NodeClaim, nodeClass *v1alpha1.VsphereNodeClass) (*karpv1.NodeClaim, error) {
+	owned, err := c.instanceProvider.FindOwned(ctx, nodeClaim)
+	if err != nil {
+		return nil, cloudprovider.NewCreateError(fmt.Errorf("looking for the VM of an earlier launch attempt, %w", err), CreateInstanceFailedReason, err.Error())
+	}
+	if owned == nil {
+		return nil, nil
+	}
+
+	instanceTypes, err := c.getInstanceTypes(ctx, nodeClass)
+	if err != nil {
+		return nil, cloudprovider.NewCreateError(fmt.Errorf("resolving instance types, %w", err), InstanceTypeResolutionFailedReason, err.Error())
+	}
+	// The VM keeps the instance type it was cloned with, even if the NodeClass offers others now.
+	instanceType, found := lo.Find(instanceTypes, func(it *cloudprovider.InstanceType) bool { return it.Name == owned.Type })
+	if !found {
+		err := fmt.Errorf("instance type %q of the existing VM %q is not offered by the NodeClass any more", owned.Type, owned.Name)
+		return nil, cloudprovider.NewCreateError(err, InstanceTypeResolutionFailedReason, err.Error())
+	}
+
+	inst, err := c.instanceProvider.Adopt(ctx, nodeClass, nodeClaim, owned, instanceType)
+	if err != nil {
+		return nil, cloudprovider.NewCreateError(fmt.Errorf("adopting instance failed, %w", err), CreateInstanceFailedReason, err.Error())
+	}
+	claim := c.instanceToNodeClaim(inst, instanceType)
+	// Report the NodeClass hash the VM was launched with, so that a NodeClass changed since
+	// then still shows up as drift. A VM cloned before it was recorded gets no hash and no drift check.
+	if inst.NodeClassHash != "" && inst.NodeClassHashVersion != "" {
+		claim.Annotations[v1alpha1.AnnotationVsphereNodeClassHash] = inst.NodeClassHash
+		claim.Annotations[v1alpha1.AnnotationVsphereNodeClassHashVersion] = inst.NodeClassHashVersion
+	}
 	return claim, nil
 }
 
