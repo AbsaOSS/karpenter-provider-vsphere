@@ -420,3 +420,57 @@ func TestMarkOwnership(t *testing.T) {
 		assert.Empty(t, config.ExtraConfig)
 	})
 }
+
+func TestOwnedBy(t *testing.T) {
+	extra := func(cluster, uid string) *types.VirtualMachineConfigInfo {
+		return &types.VirtualMachineConfigInfo{ExtraConfig: []types.BaseOptionValue{
+			&types.OptionValue{Key: "guestinfo.userdata", Value: "x"},
+			&types.OptionValue{Key: v1alpha1.ClusterNameTagKey, Value: cluster},
+			&types.OptionValue{Key: v1alpha1.ExtraConfigNodeClaimUIDKey, Value: uid},
+		}}
+	}
+	tests := []struct {
+		name   string
+		config *types.VirtualMachineConfigInfo
+		want   bool
+	}{
+		{name: "both markers match", config: extra("test-cluster", "uid-1"), want: true},
+		{name: "another cluster", config: extra("other", "uid-1")},
+		{name: "another NodeClaim", config: extra("test-cluster", "uid-2")},
+		{name: "no markers", config: &types.VirtualMachineConfigInfo{}},
+		{name: "only the cluster marker", config: &types.VirtualMachineConfigInfo{ExtraConfig: []types.BaseOptionValue{
+			&types.OptionValue{Key: v1alpha1.ClusterNameTagKey, Value: "test-cluster"},
+		}}},
+		{name: "only the NodeClaim marker", config: &types.VirtualMachineConfigInfo{ExtraConfig: []types.BaseOptionValue{
+			&types.OptionValue{Key: v1alpha1.ExtraConfigNodeClaimUIDKey, Value: "uid-1"},
+		}}},
+		{name: "a marker value that is not a string", config: &types.VirtualMachineConfigInfo{ExtraConfig: []types.BaseOptionValue{
+			&types.OptionValue{Key: v1alpha1.ClusterNameTagKey, Value: 1},
+			&types.OptionValue{Key: v1alpha1.ExtraConfigNodeClaimUIDKey, Value: "uid-1"},
+		}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.want, ownedBy(test.config, "test-cluster", "uid-1"))
+		})
+	}
+}
+
+func TestBuildAnnotation_RecordsTheLaunchFacts(t *testing.T) {
+	facts := parseAnnotation(buildAnnotation("/DC0/vm/template", "s-2x", "12345"))
+
+	assert.Equal(t, "/DC0/vm/template", facts[clonedFromFieldKey])
+	assert.Equal(t, "s-2x", facts[instanceTypeFieldKey])
+	assert.Equal(t, "12345", facts[nodeClassHashFieldKey], "a numeric hash must stay a string")
+	assert.Equal(t, v1alpha1.VsphereNodeClassHashVersion, facts[nodeClassHashVersionKey])
+}
+
+func TestAdopt_RejectsAnInstanceWithoutAVM(t *testing.T) {
+	p := &DefaultProvider{}
+	for name, inst := range map[string]*Instance{"nil": nil, "no VM": {}} {
+		t.Run(name, func(t *testing.T) {
+			_, err := p.Adopt(t.Context(), &v1alpha1.VsphereNodeClass{}, &karpv1.NodeClaim{}, inst, nil)
+			require.Error(t, err)
+		})
+	}
+}

@@ -25,6 +25,7 @@ import (
 
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/apis/v1alpha1"
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/cloudprovider"
+	"github.com/absaoss/karpenter-provider-vsphere/pkg/providers/instance"
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/providers/kwok"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,6 +33,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	karpv1 "sigs.k8s.io/karpenter/pkg/apis/v1"
 )
@@ -44,6 +46,14 @@ import (
 // selection (instance.DefaultProvider.selectInstanceType) can be exercised
 // together through CloudProvider.Create.
 func setupCloudProvider(t *testing.T) (*cloudprovider.CloudProvider, *v1alpha1.VsphereNodeClass, context.Context) {
+	t.Helper()
+	cp, class, _, _, ctx := setupCloudProviderWithClient(t)
+	return cp, class, ctx
+}
+
+// setupCloudProviderWithClient is setupCloudProvider that also returns the kube client,
+// and the instance provider, for tests that change the NodeClass or a VM between calls.
+func setupCloudProviderWithClient(t *testing.T) (*cloudprovider.CloudProvider, *v1alpha1.VsphereNodeClass, client.Client, *instance.DefaultProvider, context.Context) {
 	t.Helper()
 
 	instanceProvider, class, ctx := setupInstanceProvider(t)
@@ -60,7 +70,7 @@ func setupCloudProvider(t *testing.T) (*cloudprovider.CloudProvider, *v1alpha1.V
 		Build()
 
 	cp := cloudprovider.New(instanceProvider, kubeClient, kwok.KwokInstanceTypesStaticProvider{})
-	return cp, class, ctx
+	return cp, class, kubeClient, instanceProvider, ctx
 }
 
 // sumPodResources aggregates a set of pod resource requests, mirroring what
