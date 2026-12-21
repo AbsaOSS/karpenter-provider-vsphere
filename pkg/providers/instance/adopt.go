@@ -105,18 +105,8 @@ func (p *DefaultProvider) ownedInstance(ctx context.Context, vm *object.VirtualM
 
 // ownedBy reports whether both ownership markers written by markOwnership match.
 func ownedBy(config *types.VirtualMachineConfigInfo, clusterName string, uid k8stypes.UID) bool {
-	var clusterMatches, uidMatches bool
-	for _, option := range config.ExtraConfig {
-		kv := option.GetOptionValue()
-		value, _ := kv.Value.(string)
-		switch kv.Key {
-		case v1alpha1.ClusterNameTagKey:
-			clusterMatches = value == clusterName
-		case v1alpha1.ExtraConfigNodeClaimUIDKey:
-			uidMatches = value == string(uid)
-		}
-	}
-	return clusterMatches && uidMatches
+	cluster, claimUID := markers(config)
+	return cluster != "" && cluster == clusterName && claimUID != "" && claimUID == string(uid)
 }
 
 // Adopt finishes the launch of a VM found by FindOwned: it applies the tags and powers the VM on,

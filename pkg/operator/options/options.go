@@ -47,12 +47,18 @@ type Options struct {
 	VsphereFolder           string
 	VsphereDC               string
 	VsphereInsecure         bool
+	VMDiscovery             string
 	KubeDistro              string
 	KubeVersion             string
 	Zone                    string
 	Region                  string
 	VMMemoryOverheadPercent float64
 }
+
+const (
+	VMDiscoveryTags        = "tags"
+	VMDiscoveryExtraConfig = "extraconfig"
+)
 
 type optionsKey struct{}
 
@@ -67,6 +73,7 @@ func (o *Options) AddFlags(fs *coreoptions.FlagSet) {
 	fs.StringVar(&o.VsphereFolder, "vsphere-path", env.WithDefaultString("VSPHERE_FOLDER", ""), "[REQUIRED] The vSphere path to use for the vSphere provider")
 	fs.StringVar(&o.VsphereDC, "vsphere-dc", env.WithDefaultString("VSPHERE_DC", ""), "[REQUIRED] The vSphere DC to use for the vSphere provider")
 	fs.BoolVar(&o.VsphereInsecure, "vsphere-insecure", env.WithDefaultBool("GOVC_INSECURE", false), "[REQUIRED] The vSphere insecure flag to use for the vSphere provider")
+	fs.StringVar(&o.VMDiscovery, "vm-discovery", env.WithDefaultString("VM_DISCOVERY", VMDiscoveryTags), "How List and garbage collection recognise the VMs of this cluster: 'tags' or 'extraconfig'")
 	fs.StringVar(&o.Zone, "zone", env.WithDefaultString("ZONE", ""), "[REQUIRED] The topology zone to advertise for per-zone provisioning")
 	fs.StringVar(&o.Region, "region", env.WithDefaultString("REGION", ""), "[REQUIRED] The topology region to advertise for per-region provisioning")
 	fs.Float64Var(&o.VMMemoryOverheadPercent, "vm-memory-overhead-percent", withDefaultFloat64("VM_MEMORY_OVERHEAD_PERCENT", 0.075), "The VM memory overhead as a percent that will be subtracted from the total memory for all instance types. The value of 0.075 equals 7.5%")
@@ -117,6 +124,7 @@ func (o *Options) Validate() error {
 		o.validateKubeDistro(),
 		o.validateClusterEndpoint(),
 		o.validateVsphereEndpoint(),
+		o.validateVMDiscovery(),
 		o.validateVSphereUsername(),
 		o.validateVSpherePassword(),
 		o.validateVSphereDC(),
@@ -125,6 +133,15 @@ func (o *Options) Validate() error {
 		o.validateRegion(),
 		o.validateVMMemoryOverheadPercent(),
 	)
+}
+
+// An empty value is the default, tags, for Options built without flags.
+func (o *Options) validateVMDiscovery() error {
+	switch o.VMDiscovery {
+	case "", VMDiscoveryTags, VMDiscoveryExtraConfig:
+		return nil
+	}
+	return fmt.Errorf("vm-discovery must be %q or %q, got %q", VMDiscoveryTags, VMDiscoveryExtraConfig, o.VMDiscovery)
 }
 
 func (o *Options) validateVMMemoryOverheadPercent() error {

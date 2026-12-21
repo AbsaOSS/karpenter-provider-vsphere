@@ -68,6 +68,7 @@ type Provider interface {
 	Adopt(context.Context, *v1alpha1.VsphereNodeClass, *karpv1.NodeClaim, *Instance, *corecloudprovider.InstanceType) (*Instance, error)
 	Get(context.Context, string) (*Instance, error)
 	List(context.Context) ([]*Instance, error)
+	ListOwned(context.Context) ([]*Instance, error)
 	Delete(context.Context, string) error
 }
 
@@ -462,6 +463,9 @@ func belongsToCluster(tags map[string]string, clusterName string) bool {
 func (p *DefaultProvider) List(ctx context.Context) ([]*Instance, error) {
 	if err := p.Finder.Session.EnsureValid(ctx); err != nil {
 		return nil, fmt.Errorf("failed to ensure vsphere session is valid: %w", err)
+	}
+	if opts := options.FromContext(ctx); opts != nil && opts.VMDiscovery == options.VMDiscoveryExtraConfig {
+		return p.listByMarkers(ctx)
 	}
 
 	instances := []*Instance{}

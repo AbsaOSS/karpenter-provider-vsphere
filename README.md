@@ -36,6 +36,17 @@ Key capabilities:
 | kube-distro      | KUBE_DISTRO          | true     |
 | zone             | ZONE                 | true     |
 | region           | REGION               | true     |
+| vm-discovery     | VM_DISCOVERY         | false    |
+
+`vm-discovery` selects how the controller recognises the virtual machines of this cluster when it
+lists and garbage-collects them:
+* `tags` (default) - by the `karpenter.sh/clustername` tag. Only powered-on, tagged virtual machines are seen.
+* `extraconfig` - also by the ownership markers that the controller writes into the virtual machine when it clones it
+  (since v3.6.0). Garbage collection then removes a virtual machine whose NodeClaim is gone even when it is powered off
+  or has no tags, which is what an interrupted launch leaves behind. Virtual machines without markers are handled as with `tags`.
+  If vCenter cannot read a virtual machine whose name starts with the cluster name (connection state `inaccessible`, for
+  example during a datastore outage), listing fails and nothing is garbage-collected until it is readable again or removed
+  from the inventory. A virtual machine in the `invalid` state is skipped.
 
 
 # About supported distros

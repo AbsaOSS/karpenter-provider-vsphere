@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/awslabs/operatorpkg/serrors"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -43,6 +44,11 @@ func GetAllSingleValuedRequirementLabels(instanceType *cloudprovider.InstanceTyp
 		}
 	}
 	return labels
+}
+
+// The vSphere CPI sets Node.spec.providerID to the lower-case VM UUID.
+func ProviderID(instanceID string) string {
+	return "vsphere://" + strings.ToLower(instanceID)
 }
 
 func ParseInstanceID(providerID string) (string, error) {

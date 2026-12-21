@@ -189,6 +189,8 @@ settings:
   vsphereDC: ""
   # -- VSphere Folder
   vsphereFolder: ""
+  # -- How the controller recognises the VMs of this cluster when it lists and garbage-collects them: `tags` or `extraconfig`.
+  vmDiscovery: tags
   # -- Kuberenteres API endpoint
   kubeApiAddress: ""
   # -- The VM memory overhead as a percent that will be subtracted from the total memory for all instance types. The value of `0.075` equals to 7.5%.
