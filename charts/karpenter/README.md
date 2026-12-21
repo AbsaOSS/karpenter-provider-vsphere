@@ -32,6 +32,7 @@ A Helm chart for Karpenter, an open-source node provisioning project built for K
 | controller.securityContext.seccompProfile | object | `{}` | Seccomp profile for the controller container. |
 | controller.sidecarContainer | list | `[]` | Additional sidecarContainer config |
 | controller.sidecarVolumeMounts | list | `[]` | Additional volumeMounts for the sidecar - this will be added to the volume mounts on top of extraVolumeMounts |
+| controller.userData.secretNames | list | `[]` | Names of the Secrets in the release namespace that a NodeClass may reference as user data (`spec.userData.secretRef`). The controller can read only these Secrets. |
 | dnsConfig | object | `{}` | Configure DNS Config for the pod |
 | dnsPolicy | string | `"ClusterFirst"` | Configure the DNS Policy for the pod |
 | extraVolumes | list | `[]` | Additional volumes for the pod. |

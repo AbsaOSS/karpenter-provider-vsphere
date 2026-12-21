@@ -52,6 +52,7 @@ type Options struct {
 	Zone                    string
 	Region                  string
 	VMMemoryOverheadPercent float64
+	SystemNamespace         string
 }
 
 type optionsKey struct{}
@@ -70,6 +71,7 @@ func (o *Options) AddFlags(fs *coreoptions.FlagSet) {
 	fs.StringVar(&o.Zone, "zone", env.WithDefaultString("ZONE", ""), "[REQUIRED] The topology zone to advertise for per-zone provisioning")
 	fs.StringVar(&o.Region, "region", env.WithDefaultString("REGION", ""), "[REQUIRED] The topology region to advertise for per-region provisioning")
 	fs.Float64Var(&o.VMMemoryOverheadPercent, "vm-memory-overhead-percent", withDefaultFloat64("VM_MEMORY_OVERHEAD_PERCENT", 0.075), "The VM memory overhead as a percent that will be subtracted from the total memory for all instance types. The value of 0.075 equals 7.5%")
+	fs.StringVar(&o.SystemNamespace, "system-namespace", env.WithDefaultString("SYSTEM_NAMESPACE", ""), "The namespace the controller runs in. NodeClass user data references (secretRef, configMapRef) are read from it")
 }
 
 func (o *Options) ToContext(ctx context.Context) context.Context {

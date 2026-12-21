@@ -179,13 +179,17 @@ func (p *DefaultProvider) Create(
 	if err != nil {
 		return nil, nil, fmt.Errorf("instance type %s: %w", instanceType.Name, err)
 	}
+	additionalUserData, err := p.resolveUserData(ctx, class)
+	if err != nil {
+		return nil, nil, err
+	}
 	workerInitConfig := userdata.NewInitData(
 		taints,
 		VMName,
 		controllerOpts.ClusterEndpoint,
 		controllerOpts.JoinToken,
 		controllerOpts.KubeVersion,
-		class.Spec.UserData.AdditionalUserdata,
+		additionalUserData,
 		kubeletConfig,
 	)
 	initType := &userdata.InitType{
@@ -195,7 +199,7 @@ func (p *DefaultProvider) Create(
 
 	userData, err := p.GetInitData(workerInitConfig, initType)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, withoutSecretUserData(class, err)
 	}
 	vmTemplate, err := p.Finder.VMByName(ctx, class.GetImageTemplateID())
 	if err != nil {

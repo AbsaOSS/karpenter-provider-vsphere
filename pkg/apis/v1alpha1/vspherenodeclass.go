@@ -148,11 +148,27 @@ const (
 	KUBEADM                 Distro       = "kubeadm"
 )
 
+// +kubebuilder:validation:XValidation:message="set at most one of additionalUserdata, secretRef and configMapRef",rule="(has(self.additionalUserdata) ? 1 : 0) + (has(self.secretRef) ? 1 : 0) + (has(self.configMapRef) ? 1 : 0) <= 1"
 type UserData struct {
 	// +optional
 	Type UserDataType `json:"type,omitempty"`
 	// +optional
 	AdditionalUserdata string `json:"additionalUserdata,omitempty"`
+	// SecretRef reads the user data from a key of a Secret in the namespace of the controller.
+	// +optional
+	SecretRef *UserDataReference `json:"secretRef,omitempty"`
+	// ConfigMapRef reads the user data from a key of a ConfigMap in the namespace of the controller.
+	// +optional
+	ConfigMapRef *UserDataReference `json:"configMapRef,omitempty"`
+}
+
+// UserDataReference has no namespace on purpose: a NodeClass is cluster-scoped, and its author
+// must not read objects of other namespaces through the controller.
+type UserDataReference struct {
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+	// +kubebuilder:validation:MinLength=1
+	Key string `json:"key"`
 }
 
 type InstanceType struct {

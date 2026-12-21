@@ -69,7 +69,7 @@ func (p *DefaultProvider) GetInitData(initData *userdata.InitData, initType *use
 		initData.AdditionalUserData,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("rendering %s user data: %w", initType.Format, err)
+		return nil, &renderError{format: initType.Format, cause: err}
 	}
 
 	switch initType.Format {

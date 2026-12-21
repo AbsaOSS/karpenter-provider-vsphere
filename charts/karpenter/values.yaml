@@ -115,6 +115,9 @@ controller:
   # -- Additional environment variables for the controller pod.
   env: []
   envFrom: []
+  userData:
+    # -- Names of the Secrets in the release namespace that a NodeClass may reference as user data (`spec.userData.secretRef`). The controller can read only these Secrets.
+    secretNames: []
   securityContext:
     # -- AppArmor profile for the controller container.
     appArmorProfile: {}
