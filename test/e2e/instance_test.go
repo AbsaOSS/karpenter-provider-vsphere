@@ -44,6 +44,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	k8sfake "k8s.io/client-go/kubernetes/fake"
 	karpv1 "sigs.k8s.io/karpenter/pkg/apis/v1"
 	corecloudprovider "sigs.k8s.io/karpenter/pkg/cloudprovider"
 )
@@ -300,6 +301,59 @@ func TestCreate_RKE2UserDataUsesSingularNodeTaintKey(t *testing.T) {
 	assert.NotContains(t, string(decoded), unexpectedNodeTaintKey)
 
 	assert.Equal(t, InstanceTypeName, instancetype.Name)
+}
+
+func TestCreate_UserDataFromSecret(t *testing.T) {
+	const namespace = "karpenter"
+	base, class, ctx := setupInstanceProvider(t)
+	options.FromContext(ctx).SystemNamespace = namespace
+	secret := &corev1.Secret{
+		Namespace: namespace, Name: "pool-userdata",
+		Data: map[string][]byte{"userdata": []byte("runcmd:\n  - echo from-the-secret\n")},
+	}
+	provider := instance.NewDefaultProvider(k8sfake.NewSimpleClientset(secret), base.Finder, InstanceTestClusterName)
+	class.Spec.UserData.SecretRef = &v1alpha1.UserDataReference{Name: "pool-userdata", Key: "userdata"}
+
+	created, _, err := provider.Create(ctx, class, testNodeClaim("claim-secret-userdata"), testInstanceTypes())
+	require.NoError(t, err)
+
+	var vmMo mo.VirtualMachine
+	require.NoError(t, created.GetVM().Properties(ctx, created.GetVM().Reference(), []string{"config.extraConfig"}, &vmMo))
+	decoded, err := base64.StdEncoding.DecodeString(extraConfigValue(vmMo.Config.ExtraConfig, "guestinfo.userdata"))
+	require.NoError(t, err)
+	assert.Contains(t, string(decoded), "echo from-the-secret")
+}
+
+func TestCreate_BadUserDataFromSecretIsNotQuoted(t *testing.T) {
+	const namespace = "karpenter"
+	const secretValue = "SENTINEL-s3cr3t-value"
+	base, class, ctx := setupInstanceProvider(t)
+	options.FromContext(ctx).SystemNamespace = namespace
+	secret := &corev1.Secret{
+		Namespace: namespace, Name: "pool-userdata",
+		Data: map[string][]byte{"userdata": []byte("runcmd: " + secretValue)},
+	}
+	provider := instance.NewDefaultProvider(k8sfake.NewSimpleClientset(secret), base.Finder, InstanceTestClusterName)
+	class.Spec.UserData.SecretRef = &v1alpha1.UserDataReference{Name: "pool-userdata", Key: "userdata"}
+
+	_, _, err := provider.Create(ctx, class, testNodeClaim("claim-bad-secret-userdata"), testInstanceTypes())
+
+	require.ErrorContains(t, err, "Secret pool-userdata")
+	assert.NotContains(t, err.Error(), secretValue[:5])
+}
+
+func TestCreate_UserDataReferenceNotFound(t *testing.T) {
+	base, class, ctx := setupInstanceProvider(t)
+	options.FromContext(ctx).SystemNamespace = "karpenter"
+	provider := instance.NewDefaultProvider(k8sfake.NewSimpleClientset(), base.Finder, InstanceTestClusterName)
+	class.Spec.UserData.ConfigMapRef = &v1alpha1.UserDataReference{Name: "missing", Key: "userdata"}
+
+	_, _, err := provider.Create(ctx, class, testNodeClaim("claim-missing-userdata"), testInstanceTypes())
+
+	require.ErrorContains(t, err, "ConfigMap karpenter/missing")
+	_, err = provider.Finder.VMInFolder(ctx, instance.GenerateVMName(InstanceTestClusterName, "claim-missing-userdata"))
+	var notFound *find.NotFoundError
+	require.ErrorAs(t, err, &notFound, "no VM may exist after the failed Create")
 }
 
 func extraConfigValue(extraConfig []types.BaseOptionValue, key string) string {

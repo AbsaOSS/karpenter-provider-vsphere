@@ -70,5 +70,12 @@ All selectors have `tag` and `name` properties, those are mutually exclusive. Ka
 * `.spec.userdata`:
   - `type` - Either `ignition` or `cloud-config`
   - `additionalUserdata` - extra init data to be merged with distribution specific
+  - `secretRef` - `name` and `key` of a Secret that holds the extra init data
+  - `configMapRef` - `name` and `key` of a ConfigMap that holds the extra init data
+  - set at most one of `additionalUserdata`, `secretRef` and `configMapRef`
+  - a referenced Secret or ConfigMap must be in the namespace of the controller. A Secret must also
+    be listed in the chart value `controller.userData.secretNames`: the controller can read no other Secret
+  - changing the content of a referenced Secret or ConfigMap does not replace existing nodes,
+    only new nodes get it
   - `cloud-config` supports `write_files` and `runcmd` statements
   - `ignition` data must be supplied it `butane` format
