@@ -186,6 +186,8 @@ func (c *CloudProvider) instanceToNodeClaim(i *instance.Instance, instanceType *
 		nodeClaim.Status.Allocatable = lo.PickBy(instanceType.Allocatable(), resourceFilter)
 
 		labels[corev1.LabelInstanceTypeStable] = instanceType.Name
+	} else if i.Type != "" {
+		labels[corev1.LabelInstanceTypeStable] = i.Type
 	}
 	labels[karpv1.CapacityTypeLabelKey] = karpv1.CapacityTypeOnDemand
 
@@ -254,7 +256,9 @@ func (c *CloudProvider) List(ctx context.Context) ([]*karpv1.NodeClaim, error) {
 func (c *CloudProvider) resolveInstanceTypeFromInstance(ctx context.Context, instance *instance.Instance) (*cloudprovider.InstanceType, error) {
 	nodePool, err := c.resolveNodePoolFromInstance(ctx, instance)
 	if err != nil {
-		return &cloudprovider.InstanceType{Name: instance.Type}, client.IgnoreNotFound(fmt.Errorf("resolving nodepool, %w", err))
+		// The NodePool can be gone while its nodes are still draining. The VM is then reported
+		// without the capacity that only the instance types of the NodePool know.
+		return nil, client.IgnoreNotFound(fmt.Errorf("resolving nodepool, %w", err))
 	}
 	instanceTypes, err := c.GetInstanceTypes(ctx, nodePool)
 	if err != nil {
