@@ -179,9 +179,41 @@ spec:
                 properties:
                   additionalUserdata:
                     type: string
+                  configMapRef:
+                    description: ConfigMapRef reads the user data from a key of a
+                      ConfigMap in the namespace of the controller.
+                    properties:
+                      key:
+                        minLength: 1
+                        type: string
+                      name:
+                        minLength: 1
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
+                  secretRef:
+                    description: SecretRef reads the user data from a key of a Secret
+                      in the namespace of the controller.
+                    properties:
+                      key:
+                        minLength: 1
+                        type: string
+                      name:
+                        minLength: 1
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
                   type:
                     type: string
                 type: object
+                x-kubernetes-validations:
+                - message: set at most one of additionalUserdata, secretRef and configMapRef
+                  rule: '(has(self.additionalUserdata) ? 1 : 0) + (has(self.secretRef)
+                    ? 1 : 0) + (has(self.configMapRef) ? 1 : 0) <= 1'
             type: object
           status:
             properties:
