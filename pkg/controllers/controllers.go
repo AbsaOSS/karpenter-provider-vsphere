@@ -58,7 +58,7 @@ func NewControllers(
 		nodeclassstatus.NewController(kubeClient, kubernetesVersionProvider, vsphereFinder, inClusterKubernetesInterface),
 		nodeclasstermination.NewController(kubeClient, recorder),
 
-		nodeclaimgarbagecollection.NewVirtualMachine(kubeClient, cloudProvider),
+		nodeclaimgarbagecollection.NewVirtualMachine(kubeClient, cloudProvider, instanceProvider),
 
 		status.NewController[*v1alpha1.VsphereNodeClass](kubeClient, mgr.GetEventRecorderFor("karpenter")),
 	}

@@ -41,19 +41,27 @@ import (
 	karpv1 "sigs.k8s.io/karpenter/pkg/apis/v1"
 	corecloudprovider "sigs.k8s.io/karpenter/pkg/cloudprovider"
 	"sigs.k8s.io/karpenter/pkg/operator/injection"
+
+	"github.com/absaoss/karpenter-provider-vsphere/pkg/operator/options"
+	"github.com/absaoss/karpenter-provider-vsphere/pkg/providers/instance"
+	"github.com/absaoss/karpenter-provider-vsphere/pkg/utils"
 )
 
+const orphanGracePeriod = 5 * time.Minute
+
 type VirtualMachine struct {
-	kubeClient      client.Client
-	cloudProvider   corecloudprovider.CloudProvider
-	successfulCount uint64 // keeps track of successful reconciles for more aggressive requeuing near the start of the controller
+	kubeClient       client.Client
+	cloudProvider    corecloudprovider.CloudProvider
+	instanceProvider instance.Provider
+	successfulCount  uint64 // keeps track of successful reconciles for more aggressive requeuing near the start of the controller
 }
 
-func NewVirtualMachine(kubeClient client.Client, cloudProvider corecloudprovider.CloudProvider) *VirtualMachine {
+func NewVirtualMachine(kubeClient client.Client, cloudProvider corecloudprovider.CloudProvider, instanceProvider instance.Provider) *VirtualMachine {
 	return &VirtualMachine{
-		kubeClient:      kubeClient,
-		cloudProvider:   cloudProvider,
-		successfulCount: 0,
+		kubeClient:       kubeClient,
+		cloudProvider:    cloudProvider,
+		instanceProvider: instanceProvider,
+		successfulCount:  0,
 	}
 }
 
@@ -79,12 +87,17 @@ func (c *VirtualMachine) Reconcile(ctx context.Context) (reconciler.Result, erro
 	resolvedProviderIDs := sets.New[string](lo.FilterMap(nodeClaimList.Items, func(n karpv1.NodeClaim, _ int) (string, bool) {
 		return n.Status.ProviderID, n.Status.ProviderID != ""
 	})...)
-	errs := make([]error, len(retrieved))
-	workqueue.ParallelizeUntil(ctx, 100, len(managedRetrieved), func(i int) {
-		if !resolvedProviderIDs.Has(managedRetrieved[i].Status.ProviderID) &&
-			time.Since(managedRetrieved[i].CreationTimestamp.Time) > time.Minute*5 {
-			errs[i] = c.garbageCollect(ctx, managedRetrieved[i], nodeList)
+	orphans := lo.Filter(managedRetrieved, func(nc *karpv1.NodeClaim, _ int) bool {
+		return !resolvedProviderIDs.Has(nc.Status.ProviderID) && time.Since(nc.CreationTimestamp.Time) > orphanGracePeriod
+	})
+	if opts := options.FromContext(ctx); opts != nil && opts.VMDiscovery == options.VMDiscoveryExtraConfig {
+		if orphans, err = c.withMarkedOrphans(ctx, orphans, nodeClaimList, resolvedProviderIDs); err != nil {
+			return reconciler.Result{}, err
 		}
+	}
+	errs := make([]error, len(orphans))
+	workqueue.ParallelizeUntil(ctx, 100, len(orphans), func(i int) {
+		errs[i] = c.garbageCollect(ctx, orphans[i], nodeList)
 	})
 	if err = multierr.Combine(errs...); err != nil {
 		return reconciler.Result{}, err
@@ -92,6 +105,34 @@ func (c *VirtualMachine) Reconcile(ctx context.Context) (reconciler.Result, erro
 	c.successfulCount++
 	return reconciler.Result{RequeueAfter: lo.Ternary(c.successfulCount <= 20, time.Second*10, time.Minute*2)}, nil
 
+}
+
+// withMarkedOrphans judges marked VMs by the UID of their NodeClaim. That finds the powered-off and
+// untagged ones that List skips, and keeps a VM whose NodeClaim is still retrying Create without a providerID.
+func (c *VirtualMachine) withMarkedOrphans(ctx context.Context, orphans []*karpv1.NodeClaim, nodeClaims *karpv1.NodeClaimList, resolvedProviderIDs sets.Set[string]) ([]*karpv1.NodeClaim, error) {
+	owned, err := c.instanceProvider.ListOwned(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing VMs by ownership markers, %w", err)
+	}
+	claimUIDs := sets.New(lo.Map(nodeClaims.Items, func(n karpv1.NodeClaim, _ int) string { return string(n.UID) })...)
+	marked := sets.New[string]()
+	var markedOrphans []*karpv1.NodeClaim
+	for _, vm := range owned {
+		if vm.ID == "" {
+			continue
+		}
+		providerID := utils.ProviderID(vm.ID)
+		marked.Insert(providerID)
+		if claimUIDs.Has(vm.NodeClaimUID) || resolvedProviderIDs.Has(providerID) {
+			continue
+		}
+		if vm.LaunchTime.IsZero() || time.Since(vm.LaunchTime) <= orphanGracePeriod {
+			continue
+		}
+		markedOrphans = append(markedOrphans, &karpv1.NodeClaim{Status: karpv1.NodeClaimStatus{ProviderID: providerID}})
+	}
+	unmarked := lo.Reject(orphans, func(nc *karpv1.NodeClaim, _ int) bool { return marked.Has(nc.Status.ProviderID) })
+	return append(unmarked, markedOrphans...), nil
 }
 
 func (c *VirtualMachine) garbageCollect(ctx context.Context, nodeClaim *karpv1.NodeClaim, nodeList *v1.NodeList) error {

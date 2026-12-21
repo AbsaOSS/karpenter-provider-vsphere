@@ -37,7 +37,9 @@ type Instance struct {
 	Tags                 map[string]string
 	NodeClassHash        string
 	NodeClassHashVersion string
-	vm                   *object.VirtualMachine
+	// NodeClaimUID comes from the ownership markers and is empty for a VM that was not found by them.
+	NodeClaimUID string
+	vm           *object.VirtualMachine
 }
 
 func NewInstanceFromVM(ctx context.Context, vm *object.VirtualMachine, created time.Time, tags map[string]string) *Instance {

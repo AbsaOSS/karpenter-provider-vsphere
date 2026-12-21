@@ -116,3 +116,27 @@ func TestOptionsValidation_VMMemoryOverheadPercent(t *testing.T) {
 		})
 	}
 }
+
+func TestOptions_VMDiscovery(t *testing.T) {
+	parse := func(args ...string) (*Options, error) {
+		fs := &coreoptions.FlagSet{FlagSet: flag.NewFlagSet("test", flag.ContinueOnError)}
+		opts := &Options{}
+		opts.AddFlags(fs)
+		return opts, opts.Parse(fs, append([]string{
+			"--cluster-name=test", "--vsphere-endpoint=vcenter", "--cluster-endpoint=https://example.com",
+			"--vsphere-username=username", "--vsphere-password=password", "--vsphere-dc=DC0",
+			"--zone=zone1", "--region=region1",
+		}, args...)...)
+	}
+
+	opts, err := parse()
+	require.NoError(t, err)
+	require.Equal(t, VMDiscoveryTags, opts.VMDiscovery)
+
+	opts, err = parse("--vm-discovery=extraconfig")
+	require.NoError(t, err)
+	require.Equal(t, VMDiscoveryExtraConfig, opts.VMDiscovery)
+
+	_, err = parse("--vm-discovery=names")
+	require.ErrorContains(t, err, "vm-discovery must be")
+}

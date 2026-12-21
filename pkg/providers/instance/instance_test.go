@@ -34,6 +34,7 @@ import (
 
 	"github.com/absaoss/karpenter-provider-vsphere/pkg/apis/v1alpha1"
 	"github.com/stretchr/testify/require"
+	models "github.com/vmware/govmomi/vim25/mo"
 	"github.com/vmware/govmomi/vim25/types"
 	karpv1 "sigs.k8s.io/karpenter/pkg/apis/v1"
 )
@@ -472,5 +473,87 @@ func TestAdopt_RejectsAnInstanceWithoutAVM(t *testing.T) {
 			_, err := p.Adopt(t.Context(), &v1alpha1.VsphereNodeClass{}, &karpv1.NodeClaim{}, inst, nil)
 			require.Error(t, err)
 		})
+	}
+}
+
+func TestCreatedForCluster(t *testing.T) {
+	config := func(cluster, claimUID, instanceUUID string) *types.VirtualMachineConfigInfo {
+		return &types.VirtualMachineConfigInfo{
+			InstanceUuid: instanceUUID,
+			ExtraConfig: []types.BaseOptionValue{
+				&types.OptionValue{Key: v1alpha1.ClusterNameTagKey, Value: cluster},
+				&types.OptionValue{Key: v1alpha1.ExtraConfigNodeClaimUIDKey, Value: claimUID},
+			},
+		}
+	}
+	tests := []struct {
+		name    string
+		config  *types.VirtualMachineConfigInfo
+		wantUID string
+	}{
+		{name: "cloned for this cluster", config: config("test-cluster", "6b1f3c2e", "6b1f3c2e"), wantUID: "6b1f3c2e"},
+		{name: "instance UUID in another case", config: config("test-cluster", "6b1f3c2e", "6B1F3C2E"), wantUID: "6b1f3c2e"},
+		{name: "another cluster", config: config("other", "6b1f3c2e", "6b1f3c2e")},
+		{name: "a copy has the markers but its own instance UUID", config: config("test-cluster", "6b1f3c2e", "0a0a0a0a")},
+		{name: "no NodeClaim marker", config: config("test-cluster", "", "")},
+		{name: "no markers", config: &types.VirtualMachineConfigInfo{InstanceUuid: "6b1f3c2e"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			uid, ok := createdForCluster(test.config, "test-cluster")
+
+			assert.Equal(t, test.wantUID, uid)
+			assert.Equal(t, test.wantUID != "", ok)
+		})
+	}
+
+	_, ok := createdForCluster(config("", "6b1f3c2e", "6b1f3c2e"), "")
+	assert.False(t, ok, "a provider without a cluster name owns nothing")
+}
+
+func TestListable(t *testing.T) {
+	ctx := context.Background()
+	on, off := types.VirtualMachinePowerStatePoweredOn, types.VirtualMachinePowerStatePoweredOff
+	readableVM := func(name string, template bool, power types.VirtualMachinePowerState) models.VirtualMachine {
+		return models.VirtualMachine{
+			Name:    name,
+			Config:  &types.VirtualMachineConfigInfo{Template: template},
+			Runtime: types.VirtualMachineRuntimeInfo{PowerState: power, ConnectionState: types.VirtualMachineConnectionStateConnected},
+		}
+	}
+	unreadableVM := func(name string, connection types.VirtualMachineConnectionState, power types.VirtualMachinePowerState) models.VirtualMachine {
+		return models.VirtualMachine{Name: name, Runtime: types.VirtualMachineRuntimeInfo{PowerState: power, ConnectionState: connection}}
+	}
+
+	listed, err := listable(ctx, []models.VirtualMachine{
+		readableVM("test-cluster-running", false, on),
+		readableVM("test-cluster-stopped", false, off),
+		readableVM("test-cluster-template", true, on),
+		unreadableVM("someone-elses-vm", types.VirtualMachineConnectionStateInaccessible, on),
+		unreadableVM("test-cluster-corrupted", types.VirtualMachineConnectionStateInvalid, on),
+	}, "test-cluster")
+
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, "test-cluster-running", listed[0].Name)
+
+	// Only a corrupted configuration is known to be permanent. Any other reason fails List,
+	// whatever power state vCenter last knew.
+	tests := []struct {
+		connection types.VirtualMachineConnectionState
+		power      types.VirtualMachinePowerState
+	}{
+		{connection: types.VirtualMachineConnectionStateInaccessible, power: on},
+		{connection: types.VirtualMachineConnectionStateInaccessible, power: off},
+		{connection: types.VirtualMachineConnectionStateOrphaned, power: on},
+		{connection: "", power: on},
+	}
+	for _, test := range tests {
+		_, err = listable(ctx, []models.VirtualMachine{
+			readableVM("test-cluster-running", false, on),
+			unreadableVM("test-cluster-unreadable", test.connection, test.power),
+		}, "test-cluster")
+
+		require.ErrorContains(t, err, "test-cluster-unreadable", "%q %s", test.connection, test.power)
 	}
 }

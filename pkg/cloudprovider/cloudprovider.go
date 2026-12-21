@@ -203,8 +203,7 @@ func (c *CloudProvider) instanceToNodeClaim(i *instance.Instance, instanceType *
 	if i.State == "powerOff" {
 		nodeClaim.DeletionTimestamp = &metav1.Time{Time: time.Now()}
 	}
-	// The vSphere CPI sets Node.spec.providerID to the lower-case VM UUID.
-	nodeClaim.Status.ProviderID = fmt.Sprintf("vsphere://%s", strings.ToLower(i.ID))
+	nodeClaim.Status.ProviderID = utils.ProviderID(i.ID)
 	nodeClaim.Status.ImageID = i.Image
 
 	return nodeClaim
@@ -238,10 +237,14 @@ func (c *CloudProvider) List(ctx context.Context) ([]*karpv1.NodeClaim, error) {
 		return nil, fmt.Errorf("listing instances, %w", err)
 	}
 	for _, inst := range instances {
-		instanceType, err := c.resolveInstanceTypeFromInstance(ctx, inst)
-		if err != nil {
-			log.FromContext(ctx).Error(err, "failed to resolve instance type")
-			return nil, fmt.Errorf("resolving instance type, %w", err)
+		var instanceType *cloudprovider.InstanceType
+		// A marked VM that lost its tags is listed without an instance type instead of failing the whole List.
+		if inst.NodeClaimUID == "" || inst.Tags[karpv1.NodePoolLabelKey] != "" {
+			instanceType, err = c.resolveInstanceTypeFromInstance(ctx, inst)
+			if err != nil {
+				log.FromContext(ctx).Error(err, "failed to resolve instance type")
+				return nil, fmt.Errorf("resolving instance type, %w", err)
+			}
 		}
 		nodeClaim := c.instanceToNodeClaim(inst, instanceType)
 		log.FromContext(ctx).Info("converted instance to nodeclaim", "nodeClaimName", nodeClaim.Name)

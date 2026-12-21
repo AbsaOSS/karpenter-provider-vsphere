@@ -153,6 +153,10 @@ spec:
               value: "{{ required "Chart cannot be installed without a valid settings.vsphereEndpoint!" (tpl .Values.settings.vsphereEndpoint .) }}"
             - name: VSPHERE_FOLDER
               value: "{{ required "Chart cannot be installed without a valid settings.vsphereFolder!" (tpl .Values.settings.vsphereFolder .) }}"
+          {{- with .Values.settings.vmDiscovery }}
+            - name: VM_DISCOVERY
+              value: "{{ . }}"
+          {{- end }}
             - name: VSPHERE_DC
               value: "{{ required "Chart cannot be installed without a valid settings.vsphereDC!" (tpl .Values.settings.vsphereDC .) }}"
             - name: VM_MEMORY_OVERHEAD_PERCENT
