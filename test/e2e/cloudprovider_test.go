@@ -206,3 +206,33 @@ func TestCloudProviderCreate_FiltersInstanceTypesWithRequirementsFromNodeClaim(t
 
 	assert.Equal(t, "c-9x", instanceType)
 }
+
+// Deleting a NodePool removes the object at once, while its nodes are still draining.
+func TestCloudProvider_ListAndGetWithoutTheNodePool(t *testing.T) {
+	cp, class, kube, _, ctx := setupCloudProviderWithClient(t)
+	created, err := cp.Create(ctx, adoptionClaim(class, "orphan"))
+	require.NoError(t, err)
+
+	listed, err := cp.List(ctx)
+	require.NoError(t, err)
+	got, err := cp.Get(ctx, created.Status.ProviderID)
+	require.NoError(t, err)
+
+	require.Len(t, listed, 1)
+	for _, nodeClaim := range []*karpv1.NodeClaim{listed[0], got} {
+		assert.Equal(t, created.Status.ProviderID, nodeClaim.Status.ProviderID)
+		assert.Equal(t, "c-9x", nodeClaim.Labels[corev1.LabelInstanceTypeStable])
+		assert.Equal(t, NodeClassName, nodeClaim.Labels[karpv1.NodePoolLabelKey])
+		assert.Empty(t, nodeClaim.Status.Allocatable)
+	}
+
+	require.NoError(t, kube.Create(ctx, &karpv1.NodePool{
+		Name: NodeClassName,
+		Spec: karpv1.NodePoolSpec{Template: karpv1.NodeClaimTemplate{Spec: karpv1.NodeClaimTemplateSpec{
+			NodeClassRef: &karpv1.NodeClassReference{Kind: "VsphereNodeClass", Name: class.Name},
+		}}},
+	}))
+	got, err = cp.Get(ctx, created.Status.ProviderID)
+	require.NoError(t, err)
+	assert.NotEmpty(t, got.Status.Allocatable)
+}
