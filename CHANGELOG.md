@@ -1,5 +1,28 @@
 # Changelog
 
+## [3.7.0](https://github.com/AbsaOSS/karpenter-provider-vsphere/compare/v3.6.0...v3.7.0) (2026-12-21)
+
+
+### Features
+
+* adopt an existing owned VM in Create ([54745f1](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/54745f18a728a529a82c63808b88ac12d57f0547))
+* **ipam:** add IPv4 pool allocator ([56cf6a0](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/56cf6a0add135a79df4fac4dbaf888f1a589fab0))
+
+
+### Bug Fixes
+
+* **deps:** update module sigs.k8s.io/karpenter to v1.15.3 ([#180](https://github.com/AbsaOSS/karpenter-provider-vsphere/issues/180)) ([d5a0e36](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/d5a0e36fff0bccc149fb629df6b199ee36f77c6c))
+
+
+### Miscellaneous Chores
+
+* **deps:** add github.com/siderolabs/talos/pkg/machinery v1.14.8 ([952f2a1](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/952f2a163468636cad09d11cabc2d23a3ddae32d))
+* **deps:** bump golang.org/x/net to v0.64.0 and Go to 1.27.5 ([cfd6e51](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/cfd6e514e74e52fde2e9d1458e29f30fd4539f01))
+* **deps:** update googleapis/release-please-action action to v5.0.3 ([aecbda2](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/aecbda21a5b0036b5c8b04d0d11025eb3979af8f))
+* **deps:** update googleapis/release-please-action action to v5.0.4 ([5ff318f](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/5ff318ff923a68432420cf62311b8a05575fe12a))
+* **renovate:** do not automerge Talos machinery updates ([f55e746](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/f55e746794d9d5ab5018ab3aeeb9042386ae7b37))
+* **talos:** validate the base worker config and user patches ([800ab00](https://github.com/AbsaOSS/karpenter-provider-vsphere/commit/800ab00fce8fd78b85908f9d2e89463f292e83f7))
+
 ## [3.6.0](https://github.com/AbsaOSS/karpenter-provider-vsphere/compare/v3.5.1...v3.6.0) (2026-12-10)
 
 
